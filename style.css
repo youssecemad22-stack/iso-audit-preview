@@ -340,12 +340,14 @@ svg.line .dot{fill:#fff;stroke:var(--acc);stroke-width:2}
 .ag-r b{font-size:12px;color:var(--ink);text-align:end}
 .mx-wrap{overflow-x:auto}
 .only-m{display:none}
-.mx{display:grid;gap:3px;font-size:11.5px;min-width:520px}
+.mx{display:grid;gap:3px;font-size:11.5px;min-width:520px;grid-template-columns:66px repeat(var(--mx-n,7),minmax(26px,1fr))}
+/* few enough columns to read the process names upright: give each column room */
+.mx.mx-horiz{grid-template-columns:66px repeat(var(--mx-n,7),minmax(54px,1fr))}
 .mx-c.off{background:#fafbfc}
 .mx-h{font-size:10.5px;color:var(--mut);text-align:center;text-transform:uppercase;letter-spacing:.04em;padding-bottom:2px}
 .mx-h:not(:empty){writing-mode:vertical-rl;transform:rotate(180deg);justify-self:center;padding:5px 0 3px;text-transform:none;letter-spacing:0;font-size:9.5px;line-height:1.1;max-height:106px}
 .mx-l{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline-end:6px;line-height:18px;font-weight:600}
-.mx-c{height:18px;border-radius:4px;color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center;animation:fade .5s ease-out}
+.mx-c{height:18px;border-radius:4px;color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center}
 .mx-c.na{background:#f2f5f6;color:#c3ced2}
 .mv{display:flex;flex-direction:column;gap:2px}
 .mv-r{display:flex;gap:8px;align-items:center;font-size:11.5px}
@@ -399,6 +401,12 @@ svg.line .vl{fill:var(--ink);font-size:10px;font-weight:700}
   .mv-l{white-space:normal;overflow:visible}
 }
 @media(max-width:640px){
+  /* the grid fits the phone instead of hiding columns behind a swipe */
+  .mx,.mx.mx-horiz{grid-template-columns:58px repeat(var(--mx-n,7),minmax(0,1fr))!important;min-width:0}
+  .mx-l{font-size:10.5px}
+  .mx-c{font-size:10px}
+  /* phone: every grid uses upright rotated labels, so nothing wraps mid-word in a 40px column */
+  .mx.mx-horiz .mx-h:not(:empty){writing-mode:vertical-rl;transform:rotate(180deg);justify-self:center;padding:5px 0 3px;white-space:nowrap;word-break:normal;overflow-wrap:normal;max-height:106px;font-size:9px}
   .mx.mx-dep{grid-template-columns:repeat(var(--mx-n,5),minmax(0,1fr))!important;min-width:0}
   .mx-dep .mx-h:empty,.mx-dep .mx-l{display:none}
 }

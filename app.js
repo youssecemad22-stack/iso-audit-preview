@@ -486,7 +486,7 @@ function dashView(){
     const [a,b]=withScore.slice().sort((x,y)=>y.score-x.score);
     const d=a.score-b.score;
     return d===0 ? `Both groups sit at ${a.score}% conformity.`
-      : `${a.name} is ${d} pts ahead of ${b.name}, on ${a.audits} audits to ${b.audits}.`;
+      : `${a.name} is ${d} pts ahead of ${b.name}, on ${a.audits} ${a.audits===1?'audit':'audits'} to ${b.audits}.`;
   })();
   const bandHtml = showBand ? `<div class="card gb-card"><div class="gb-wrap">${gStats.map(g=>`
       <div class="gb">
@@ -543,7 +543,7 @@ function dashView(){
   const gridFor=gsites=>{
     const gcols=deps.filter(d=>gsites.some(s=>!d.site_ids||d.site_ids.includes(s.id)));
     if(!gcols.length||!gsites.length) return '';
-    return `<div class="mx-wrap"><div class="mx ${gcols.length<=8?'mx-horiz':''}" style="grid-template-columns:66px repeat(${gcols.length},minmax(${gcols.length<=8?'54px':'26px'},1fr))">
+    return `<div class="mx-wrap"><div class="mx ${gcols.length<=8?'mx-horiz':''}" style="--mx-n:${gcols.length}">
       <div class="mx-h"></div>${gcols.map(c=>`<div class="mx-h" title="${esc(c.name)}">${esc(procLabel(c))}</div>`).join('')}
       ${gsites.map(r=>`<div class="mx-l">${esc(shortSite(r))}</div>${gcols.map(c=>{
         if(c.site_ids&&!c.site_ids.includes(r.id)) return `<div class="mx-c off"></div>`;
@@ -557,13 +557,21 @@ function dashView(){
       <div class="mx-h"></div>${mCols.map(c=>`<div class="mx-h" title="${esc(c.name)}">${esc(mHead(c))}</div>`).join('')}
       <div class="mx-l">${esc(mRows[0].name)}</div>${mCols.map(c=>{ const v=mCell(mRows[0],c); return v==null?`<div class="mx-c na" title="No audit in ${esc(PL(cur))}">·</div>`:`<div class="mx-c" style="background:${cellColor(v)}" title="${esc(mTitle(mRows[0],c))}${v}%">${v}</div>`; }).join('')}
     </div></div>`:'';
+  const groupGrids = gInScope.map(g=>{ const grid=gridFor(mSites.filter(s=>siteGroupId(s)===g)); return grid?`${showGrpHead?`<div class="mx-g">${esc(GRP_NAME[g])}</div>`:''}${grid}`:''; }).join('');
+  const worstRow=mSites.map(s=>({s,v:(()=>{ const fs=curF.filter(f=>{const a=auditById.get(f.audit_id); return a&&a.site_id===s.id;}); return fs.length?scOf(fs):null; })()})).filter(x=>x.v!=null).sort((a,b)=>a.v-b.v)[0];
+  /* does any cell in the grid have a figure this period? if none does, the line says so instead of naming a weakest */
+  /* a cell only exists on screen when the process belongs to that site, exactly as the grid decides */
+  const cellOn=(d,s)=>(!d.site_ids||d.site_ids.includes(s.id))?cellOf(d,s):null;
+  const scoredCells = depSel ? mCols.some(c=>cellOf(depSel,c)!=null) : mSites.some(s=>cols.some(d=>cellOn(d,s)!=null));
+  /* only a process that actually has a cell on screen may be called the weakest */
+  const worstDep=cols.filter(d=>mSites.some(s=>cellOn(d,s)!=null)).map(d=>({d,v:depAvg(d)})).sort((a,b)=>a.v-b.v)[0];
+  /* nothing on screen to compare: say it in the card instead of drawing a grid of dots */
   const matrixHtml = depSel ? (depGrid||`<div class="empty">${NOAUD}.</div>`)
-    : gInScope.length ? gInScope.map(g=>`${showGrpHead?`<div class="mx-g">${esc(GRP_NAME[g])}</div>`:''}${gridFor(mSites.filter(s=>siteGroupId(s)===g))}`).join('')
-    : `<div class="empty">${NOAUD}.</div>`;
-  const worstRow=sites.map(s=>({s,v:(()=>{ const fs=curF.filter(f=>{const a=auditById.get(f.audit_id); return a&&a.site_id===s.id;}); return fs.length?scOf(fs):null; })()})).filter(x=>x.v!=null).sort((a,b)=>a.v-b.v)[0];
-  const worstDep=cols.map(d=>({d,v:depAvg(d)})).sort((a,b)=>a.v-b.v)[0];
+    : !scoredCells ? `<div class="empty">Nothing to compare in ${esc(PL(cur))}.</div>`
+    : groupGrids || `<div class="empty">${NOAUD}.</div>`;
   const sitesWithData=sites.map(s=>({s,v:(()=>{ const fs=curF.filter(f=>{const a=auditById.get(f.audit_id); return a&&a.site_id===s.id;}); return fs.length?scOf(fs):null; })()})).filter(x=>x.v!=null);
   const matrixLine = !hasAudit ? NOAUD+'.'
+    : !scoredCells ? `No process has an audit in ${PL(cur)}, so there is nothing to compare.`
     : (depSel && sitesWithData.length===1) ? `Only ${shortSite(sitesWithData[0].s)} has an audit in ${PL(cur)}.`
     : (depSel && worstRow) ? `${shortSite(worstRow.s)} is weakest for ${depSel.name}.`
     : (S.filters.site && worstDep) ? `${worstDep.d.name} is the weakest process.`
@@ -658,7 +666,7 @@ function dashView(){
 
   const restBlocks = hasAudit ? `
   <div class="drow r3">
-    <div class="card"><div class="ch"><h2>${depSel?'Department by site':'Process by site'}</h2><span class="ct"><span class="only-d">conformity %</span><span class="only-m">conformity %${depSel?'':' · swipe →'}</span></span></div>${matrixHtml}<p class="cline">${esc(matrixLine)}</p></div>
+    <div class="card"><div class="ch"><h2>${depSel?'Department by site':'Process by site'}</h2><span class="ct"><span class="only-d">conformity %</span><span class="only-m">conformity %</span></span></div>${matrixHtml}<p class="cline">${esc(matrixLine)}</p></div>
     <div class="card"><div class="ch"><h2>Movement since ${PS(prev)}</h2><span class="ct">pts</span></div>${mvHtml}<p class="cline">${esc(mvLine)}</p></div>
   </div>
 
