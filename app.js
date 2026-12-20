@@ -558,26 +558,33 @@ function dashView(){
       <div class="mx-l">${esc(mRows[0].name)}</div>${mCols.map(c=>{ const v=mCell(mRows[0],c); return v==null?`<div class="mx-c na" title="No audit in ${esc(PL(cur))}">·</div>`:`<div class="mx-c" style="background:${cellColor(v)}" title="${esc(mTitle(mRows[0],c))}${v}%">${v}</div>`; }).join('')}
     </div></div>`:'';
   const groupGrids = gInScope.map(g=>{ const grid=gridFor(mSites.filter(s=>siteGroupId(s)===g)); return grid?`${showGrpHead?`<div class="mx-g">${esc(GRP_NAME[g])}</div>`:''}${grid}`:''; }).join('');
-  const worstRow=mSites.map(s=>({s,v:(()=>{ const fs=curF.filter(f=>{const a=auditById.get(f.audit_id); return a&&a.site_id===s.id;}); return fs.length?scOf(fs):null; })()})).filter(x=>x.v!=null).sort((a,b)=>a.v-b.v)[0];
-  /* does any cell in the grid have a figure this period? if none does, the line says so instead of naming a weakest */
+  const siteStat=mSites.map(s=>({name:shortSite(s),v:(()=>{ const fs=curF.filter(f=>{const a=auditById.get(f.audit_id); return a&&a.site_id===s.id;}); return fs.length?scOf(fs):null; })()})).filter(x=>x.v!=null);
   /* a cell only exists on screen when the process belongs to that site, exactly as the grid decides */
   const cellOn=(d,s)=>(!d.site_ids||d.site_ids.includes(s.id))?cellOf(d,s):null;
   const scoredCells = depSel ? mCols.some(c=>cellOf(depSel,c)!=null) : mSites.some(s=>cols.some(d=>cellOn(d,s)!=null));
   /* only a process that actually has a cell on screen may be called the weakest */
-  const worstDep=cols.filter(d=>mSites.some(s=>cellOn(d,s)!=null)).map(d=>({d,v:depAvg(d)})).sort((a,b)=>a.v-b.v)[0];
-  /* nothing on screen to compare: say it in the card instead of drawing a grid of dots */
+  const depStat=cols.filter(d=>mSites.some(s=>cellOn(d,s)!=null)).map(d=>({name:procLabel(d),v:depAvg(d)})).filter(x=>x.v!=null);
+  /* the bottom of a list, with every name that shares the lowest figure */
+  const bottom=arr=>{ if(!arr.length) return null; const v=Math.min(...arr.map(x=>x.v)); return {v,names:arr.filter(x=>x.v===v).map(x=>x.name)}; };
+  const listNames=ns=>ns.length<=1?(ns[0]||''):ns.slice(0,-1).join(', ')+' and '+ns[ns.length-1];
+  const siteLow=bottom(siteStat), depLow=bottom(depStat);
+  const siteClause=(!siteLow||mSites.length<2)?'':(siteLow.names.length===1?`${siteLow.names[0]} is the weakest site`:`${listNames(siteLow.names)} are level at the bottom on ${siteLow.v}%`);
+  const depClause=!depLow?'':(depLow.names.length===1?`${depLow.names[0]} is the weakest process`:`${listNames(depLow.names)} are level at the bottom on ${depLow.v}%`);
+  const bothTied=siteLow&&depLow&&siteLow.names.length>1&&depLow.names.length>1&&siteLow.v===depLow.v;
+  /* nothing on screen to compare: the conclusion line says it, so the card holds no repeated sentence */
   const matrixHtml = depSel ? (depGrid||`<div class="empty">${NOAUD}.</div>`)
-    : !scoredCells ? `<div class="empty">Nothing to compare in ${esc(PL(cur))}.</div>`
+    : !scoredCells ? ''
     : groupGrids || `<div class="empty">${NOAUD}.</div>`;
-  const sitesWithData=sites.map(s=>({s,v:(()=>{ const fs=curF.filter(f=>{const a=auditById.get(f.audit_id); return a&&a.site_id===s.id;}); return fs.length?scOf(fs):null; })()})).filter(x=>x.v!=null);
+  const sitesWithData=siteStat;
   const matrixLine = !hasAudit ? NOAUD+'.'
     : !scoredCells ? `No process has an audit in ${PL(cur)}, so there is nothing to compare.`
-    : (depSel && sitesWithData.length===1) ? `Only ${shortSite(sitesWithData[0].s)} has an audit in ${PL(cur)}.`
-    : (depSel && worstRow) ? `${shortSite(worstRow.s)} is weakest for ${depSel.name}.`
-    : (S.filters.site && worstDep) ? `${worstDep.d.name} is the weakest process.`
-    : (worstDep && sites.length===1) ? `${worstDep.d.name} is the weakest process.`
-    : (worstRow && worstDep) ? `${shortSite(worstRow.s)} is the weakest site; ${worstDep.d.name} is the weakest process.`
-    : (worstRow&&worstDep)?`${shortSite(worstRow.s)} is weakest overall; ${worstDep.d.name} is the weakest process.`
+    : depSel ? (!siteLow ? NOAUD+'.'
+        : siteLow.names.length>1 ? `${listNames(siteLow.names)} are level at the bottom for ${depSel.name} on ${siteLow.v}%.`
+        : sitesWithData.length===1 ? `Only ${siteLow.names[0]} has an audit in ${PL(cur)}.`
+        : `${siteLow.names[0]} is weakest for ${depSel.name}.`)
+    : bothTied ? `${siteClause}. ${listNames(depLow.names)} are too.`
+    : (siteClause&&depClause) ? `${siteClause}; ${depClause}.`
+    : (siteClause||depClause) ? `${siteClause||depClause}.`
     : NOAUD+'.';
 
   /* movement: processes, or sites when one department is in focus */
